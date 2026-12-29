@@ -46,6 +46,16 @@ class FavoriteProvider extends ChangeNotifier {
     await _store.updateNote(id, note);
   }
 
+  Future<void> incrementCooked(int id) async {
+    final index = _items.indexWhere((f) => f.recipe.id == id);
+    if (index < 0) return;
+    _items[index] = _items[index].copyWith(
+      cookedCount: _items[index].cookedCount + 1,
+    );
+    notifyListeners();
+    await _store.incrementCooked(id);
+  }
+
   Future<void> clear() async {
     _items.clear();
     notifyListeners();

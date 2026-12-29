@@ -8,6 +8,7 @@ abstract interface class FavoriteStore {
   Future<List<Favorite>> getAll();
   Future<void> insert(Favorite favorite);
   Future<void> updateNote(int id, String note);
+  Future<void> incrementCooked(int id);
   Future<void> delete(int id);
   Future<void> deleteAll();
 }
@@ -21,8 +22,10 @@ class FavoriteDatabase implements FavoriteStore {
   static const _table = 'favorites';
 
   /// Naikkan angka ini setiap kali struktur tabel berubah.
-  /// Versi 1: id, name, data, saved_at. Versi 2: tambah kolom note.
-  static const _version = 2;
+  /// Versi 1: id, name, data, saved_at.
+  /// Versi 2: tambah kolom note.
+  /// Versi 3: tambah kolom cooked_count.
+  static const _version = 3;
 
   final DatabaseFactory _factory;
   final String? _path; // null = file resepku.db di folder database aplikasi
@@ -52,7 +55,8 @@ class FavoriteDatabase implements FavoriteStore {
         name TEXT NOT NULL,
         data TEXT NOT NULL,
         note TEXT NOT NULL DEFAULT '',
-        saved_at INTEGER NOT NULL
+        saved_at INTEGER NOT NULL,
+        cooked_count INTEGER NOT NULL DEFAULT 0
       )
     ''');
   }
@@ -64,7 +68,11 @@ class FavoriteDatabase implements FavoriteStore {
         "ALTER TABLE $_table ADD COLUMN note TEXT NOT NULL DEFAULT ''",
       );
     }
-    // if (oldVersion < 3) { ... } untuk perubahan berikutnya
+    if (oldVersion < 3) {
+      await db.execute(
+        'ALTER TABLE $_table ADD COLUMN cooked_count INTEGER NOT NULL DEFAULT 0',
+      );
+    }
   }
 
   // READ: semua favorit, yang terbaru disimpan di atas
@@ -95,6 +103,16 @@ class FavoriteDatabase implements FavoriteStore {
       {'note': note},
       where: 'id = ?',
       whereArgs: [id],
+    );
+  }
+
+  // UPDATE: tambah jumlah dimasak sebesar 1 secara atomik di SQLite
+  @override
+  Future<void> incrementCooked(int id) async {
+    final db = await _database;
+    await db.rawUpdate(
+      'UPDATE $_table SET cooked_count = cooked_count + 1 WHERE id = ?',
+      [id],
     );
   }
 

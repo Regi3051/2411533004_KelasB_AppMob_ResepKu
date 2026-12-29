@@ -1,21 +1,29 @@
 import 'dart:convert';
 import 'package:resepku/models/recipe.dart';
 
-/// Satu resep favorit beserta data milik pengguna: catatan dan waktu disimpan.
+/// Satu resep favorit beserta data milik pengguna: catatan, jumlah dimasak,
+/// dan waktu disimpan.
 class Favorite {
   const Favorite({
     required this.recipe,
     required this.savedAt,
     this.note = '',
+    this.cookedCount = 0,
   });
 
   final Recipe recipe;
   final DateTime savedAt;
   final String note;
+  final int cookedCount;
 
-  Favorite copyWith({String? note}) {
+  Favorite copyWith({String? note, int? cookedCount}) {
     // Objek ini immutable: perubahan menghasilkan objek baru
-    return Favorite(recipe: recipe, savedAt: savedAt, note: note ?? this.note);
+    return Favorite(
+      recipe: recipe,
+      savedAt: savedAt,
+      note: note ?? this.note,
+      cookedCount: cookedCount ?? this.cookedCount,
+    );
   }
 
   /// Objek -> satu baris tabel. Key Map = nama kolom.
@@ -27,6 +35,7 @@ class Favorite {
       'note': note,
       // SQLite tidak punya tipe tanggal: simpan milidetik
       'saved_at': savedAt.millisecondsSinceEpoch,
+      'cooked_count': cookedCount,
     };
   }
 
@@ -37,6 +46,7 @@ class Favorite {
       recipe: Recipe.fromJson(json as Map<String, dynamic>),
       note: map['note'] as String? ?? '',
       savedAt: DateTime.fromMillisecondsSinceEpoch(map['saved_at'] as int),
+      cookedCount: map['cooked_count'] as int? ?? 0,
     );
   }
 }
