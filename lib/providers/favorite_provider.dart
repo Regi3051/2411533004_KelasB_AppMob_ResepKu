@@ -45,4 +45,10 @@ class FavoriteProvider extends ChangeNotifier {
     notifyListeners();
     await _store.updateNote(id, note);
   }
+
+  Future<void> clear() async {
+    _items.clear();
+    notifyListeners();
+    await _store.deleteAll();
+  }
 }
