@@ -34,36 +34,13 @@ class _DetailPageState extends State<DetailPage> {
   }
 
   Future<void> _renameRecipe() async {
-    final controller = TextEditingController(text: widget.recipe.name);
     final service = context.read<RecipeService>();
     final messenger = ScaffoldMessenger.of(context);
 
     final newName = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Ubah nama resep'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(labelText: 'Nama baru'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final text = controller.text.trim();
-              if (text.isEmpty) return;
-              Navigator.pop(dialogContext, text);
-            },
-            child: const Text('Simpan'),
-          ),
-        ],
-      ),
+      builder: (dialogContext) => _RenameDialog(initialName: widget.recipe.name),
     );
-    controller.dispose();
 
     if (newName == null || !mounted) return;
     try {
@@ -72,13 +49,15 @@ class _DetailPageState extends State<DetailPage> {
         name: newName,
       );
       if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            'Nama diubah menjadi "${updated.name}" (simulasi dummyjson).',
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              'Nama diubah menjadi "${updated.name}" (simulasi dummyjson).',
+            ),
           ),
-        ),
-      );
+        );
     } catch (e) {
       if (!mounted) return;
       messenger.showSnackBar(
@@ -116,13 +95,15 @@ class _DetailPageState extends State<DetailPage> {
       final result = await service.deleteRecipe(widget.recipe.id);
       if (!mounted) return;
       if (result['isDeleted'] == true) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              '"${widget.recipe.name}" dihapus (simulasi dummyjson).',
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                '"${widget.recipe.name}" dihapus (simulasi dummyjson).',
+              ),
             ),
-          ),
-        );
+          );
         Navigator.pop(context);
       } else {
         messenger.showSnackBar(
@@ -297,6 +278,57 @@ class _DetailPageState extends State<DetailPage> {
           const SliverToBoxAdapter(child: SizedBox(height: 24)),
         ],
       ),
+    );
+  }
+}
+
+class _RenameDialog extends StatefulWidget {
+  const _RenameDialog({required this.initialName});
+
+  final String initialName;
+
+  @override
+  State<_RenameDialog> createState() => _RenameDialogState();
+}
+
+class _RenameDialogState extends State<_RenameDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialName);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Ubah nama resep'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        decoration: const InputDecoration(labelText: 'Nama baru'),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: () {
+            final text = _controller.text.trim();
+            if (text.isEmpty) return;
+            Navigator.pop(context, text);
+          },
+          child: const Text('Simpan'),
+        ),
+      ],
     );
   }
 }

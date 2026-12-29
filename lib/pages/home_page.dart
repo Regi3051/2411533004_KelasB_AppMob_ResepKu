@@ -52,14 +52,16 @@ class _HomePageState extends State<HomePage> {
       MaterialPageRoute(builder: (context) => const AddRecipePage()),
     );
     if (created == null || !mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          '"${created.name}" diterima server dengan id ${created.id}. '
-          'dummyjson hanya menyimulasikan penyimpanan.',
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            '"${created.name}" diterima server dengan id ${created.id}. '
+            'dummyjson hanya menyimulasikan penyimpanan.',
+          ),
         ),
-      ),
-    );
+      );
   }
 
   @override
