@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:resepku/pages/home_page.dart';
 import 'package:resepku/providers/favorite_provider.dart';
 import 'package:resepku/providers/theme_provider.dart';
+import 'package:resepku/services/recipe_service.dart';
 import 'package:resepku/widgets/identity_footer.dart';
 
 void main() {
@@ -11,6 +12,11 @@ void main() {
       providers: [
         ChangeNotifierProvider(create: (context) => FavoriteProvider()),
         ChangeNotifierProvider(create: (context) => ThemeProvider()),
+        // Provider biasa: RecipeService tidak berubah, jadi tidak perlu notifyListeners
+        Provider(
+          create: (context) => RecipeService(),
+          dispose: (context, service) => service.close(),
+        ),
       ],
       child: const ResepKuApp(),
     ),
@@ -36,7 +42,7 @@ class ResepKuApp extends StatelessWidget {
       ),
       themeMode: context.watch<ThemeProvider>().mode,
       builder: (context, child) =>
-          IdentityFooter(child: child!), // tetap dipertahankan
+          IdentityFooter(child: child!), // footer NIM & nama (Modul 6)
       home: const HomePage(),
     );
   }
