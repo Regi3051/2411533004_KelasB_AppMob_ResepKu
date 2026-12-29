@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:resepku/models/recipe.dart';
 import 'package:resepku/providers/favorite_provider.dart';
+import 'package:resepku/services/recipe_service.dart';
 
 class DetailPage extends StatefulWidget {
   const DetailPage({super.key, required this.recipe});
@@ -32,6 +33,110 @@ class _DetailPageState extends State<DetailPage> {
     }
   }
 
+  Future<void> _renameRecipe() async {
+    final controller = TextEditingController(text: widget.recipe.name);
+    final service = context.read<RecipeService>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Ubah nama resep'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Nama baru'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final text = controller.text.trim();
+              if (text.isEmpty) return;
+              Navigator.pop(dialogContext, text);
+            },
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+
+    if (newName == null || !mounted) return;
+    try {
+      final updated = await service.updateRecipe(
+        widget.recipe.id,
+        name: newName,
+      );
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Nama diubah menjadi "${updated.name}" (simulasi dummyjson).',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(content: Text('Gagal mengubah nama: $e')),
+      );
+    }
+  }
+
+  Future<void> _deleteRecipe() async {
+    final service = context.read<RecipeService>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hapus resep?'),
+        content: Text(
+          'Hapus "${widget.recipe.name}" dari server (simulasi dummyjson)?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    if (ok != true || !mounted) return;
+    try {
+      final result = await service.deleteRecipe(widget.recipe.id);
+      if (!mounted) return;
+      if (result['isDeleted'] == true) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              '"${widget.recipe.name}" dihapus (simulasi dummyjson).',
+            ),
+          ),
+        );
+        Navigator.pop(context);
+      } else {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Server tidak mengonfirmasi penghapusan.')),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(content: Text('Gagal menghapus resep: $e')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final recipe = widget.recipe;
@@ -54,6 +159,26 @@ class _DetailPageState extends State<DetailPage> {
                 ),
                 onPressed: () =>
                     context.read<FavoriteProvider>().toggle(recipe),
+              ),
+              PopupMenuButton<String>(
+                tooltip: 'Menu resep',
+                onSelected: (value) {
+                  if (value == 'rename') {
+                    _renameRecipe();
+                  } else if (value == 'delete') {
+                    _deleteRecipe();
+                  }
+                },
+                itemBuilder: (context) => const [
+                  PopupMenuItem(
+                    value: 'rename',
+                    child: Text('Ubah nama'),
+                  ),
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: Text('Hapus'),
+                  ),
+                ],
               ),
             ],
             flexibleSpace: FlexibleSpaceBar(
