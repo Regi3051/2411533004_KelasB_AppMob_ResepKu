@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:resepku/data/dummy_recipes.dart';
+import 'package:provider/provider.dart';
 import 'package:resepku/models/recipe.dart';
 import 'package:resepku/pages/settings_page.dart';
+import 'package:resepku/services/recipe_service.dart';
+import 'package:resepku/widgets/error_view.dart';
 import 'package:resepku/widgets/favorite_badge_button.dart';
 import 'package:resepku/widgets/recipe_grid_card.dart';
 import 'package:resepku/widgets/recipe_tile.dart';
@@ -16,14 +18,34 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   bool _isGrid = false; // ephemeral state: hanya HomePage yang membutuhkan
   String? _cuisine; // null berarti semua cuisine
+  late Future<List<Recipe>> _recipesFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    // Future dibuat SEKALI di initState, bukan di build()
+    _recipesFuture = context.read<RecipeService>().fetchRecipes();
+  }
+
+  // Membuat Future baru, lalu setState agar FutureBuilder memakainya
+  void _reload() {
+    setState(() {
+      _recipesFuture = context.read<RecipeService>().fetchRecipes();
+    });
+  }
+
+  // Dipanggil RefreshIndicator saat daftar ditarik ke bawah
+  Future<void> _refresh() async {
+    _reload();
+    try {
+      await _recipesFuture;
+    } catch (_) {
+      // error sudah ditampilkan oleh FutureBuilder
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final cuisines = dummyRecipes.map((r) => r.cuisine).toSet();
-    final filtered = _cuisine == null
-        ? dummyRecipes
-        : dummyRecipes.where((r) => r.cuisine == _cuisine).toList();
-
     return Scaffold(
       appBar: AppBar(
         title: Row(
@@ -42,7 +64,7 @@ class _HomePageState extends State<HomePage> {
           const FavoriteBadgeButton(),
           IconButton(
             tooltip: 'Pengaturan',
-            icon: const Icon(Icons.settings),
+            icon: const Icon(Icons.settings_outlined),
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (context) => const SettingsPage()),
@@ -50,39 +72,74 @@ class _HomePageState extends State<HomePage> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          SizedBox(
-            height: 56,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: const Text('Semua'),
-                    selected: _cuisine == null,
-                    onSelected: (_) => setState(() => _cuisine = null),
-                  ),
-                ),
-                for (final cuisine in cuisines)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(cuisine),
-                      selected: _cuisine == cuisine,
-                      onSelected: (selected) =>
-                          setState(() => _cuisine = selected ? cuisine : null),
+      body: FutureBuilder<List<Recipe>>(
+        future: _recipesFuture,
+        builder: (context, snapshot) {
+          // 1. Loading state (data lama tetap tampil saat refresh)
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              !snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          // 2. Error state
+          if (snapshot.hasError) {
+            return ErrorView(
+              message: 'Gagal memuat resep.\n${snapshot.error}',
+              onRetry: _reload,
+            );
+          }
+          // 3. Data state
+          final recipes = snapshot.data ?? [];
+          if (recipes.isEmpty) {
+            return const Center(child: Text('Belum ada resep.'));
+          }
+
+          final cuisines = recipes.map((r) => r.cuisine).toSet();
+          final activeCuisine =
+              cuisines.contains(_cuisine) ? _cuisine : null;
+          final filtered = activeCuisine == null
+              ? recipes
+              : recipes.where((r) => r.cuisine == activeCuisine).toList();
+
+          return Column(
+            children: [
+              SizedBox(
+                height: 56,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: const Text('Semua'),
+                        selected: activeCuisine == null,
+                        onSelected: (_) => setState(() => _cuisine = null),
+                      ),
                     ),
-                  ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: _isGrid ? _buildGrid(filtered) : _buildList(filtered),
-          ),
-        ],
+                    for (final cuisine in cuisines)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text(cuisine),
+                          selected: activeCuisine == cuisine,
+                          onSelected: (selected) => setState(
+                            () => _cuisine = selected ? cuisine : null,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: _refresh,
+                  child: _isGrid ? _buildGrid(filtered) : _buildList(filtered),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -90,9 +147,7 @@ class _HomePageState extends State<HomePage> {
   Widget _buildList(List<Recipe> recipes) {
     return ListView.builder(
       itemCount: recipes.length,
-      itemBuilder: (context, index) {
-        return RecipeTile(recipe: recipes[index]);
-      },
+      itemBuilder: (context, index) => RecipeTile(recipe: recipes[index]),
     );
   }
 
@@ -106,9 +161,7 @@ class _HomePageState extends State<HomePage> {
         childAspectRatio: 3 / 4, // lebar : tinggi
       ),
       itemCount: recipes.length,
-      itemBuilder: (context, index) {
-        return RecipeGridCard(recipe: recipes[index]);
-      },
+      itemBuilder: (context, index) => RecipeGridCard(recipe: recipes[index]),
     );
   }
 }
